@@ -1,0 +1,44 @@
+// META
+// name: MessageEditLogger
+// description: Logs all message edits
+// author: vro
+
+class MessageEditLogger {
+    constructor() {
+        this.onMessageUpdate = this.onMessageUpdate.bind(this);
+    }
+
+    start() {
+        const { Patcher, findModule } = BdApi;
+
+        // Find Discord's message store
+        const MessageStore = findModule(m => m.default && m.default.getMessage);
+        if (!MessageStore) return console.warn("Message store not found!");
+
+        // Patch the dispatch method to hook MESSAGE_UPDATE
+        Patcher.after(findModule(m => m.dispatch), "dispatch", (thisObj, args) => {
+            const action = args[0];
+            if (action.type === "MESSAGE_UPDATE") {
+                const oldMsg = action.oldMessage;
+                const newMsg = action.message;
+                this.onMessageUpdate(oldMsg, newMsg);
+            }
+        });
+    }
+
+    stop() {
+        BdApi.Patcher.unpatchAll();
+    }
+
+    onMessageUpdate(oldMsg, newMsg) {
+        if (!oldMsg || !newMsg) return;
+        if (oldMsg.content === newMsg.content) return; // ignore unchanged
+
+        console.log(`📌 Message Edited by ${oldMsg.author.username} in channel ${oldMsg.channel_id}`);
+        console.log(`Before: ${oldMsg.content || "[Empty]"}`);
+        console.log(`After: ${newMsg.content || "[Empty]"}`);
+        console.log("------------------------------------------------");
+    }
+}
+
+module.exports = MessageEditLogger;
